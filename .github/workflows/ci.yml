@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  cli-unit:
+    name: CLI Typecheck & Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  e2e-generated-variants:
+    name: E2E Matrix (${{ matrix.auth }} / ${{ matrix.db }} / ${{ matrix.styling }})
+    needs: cli-unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: app-jwt-pg-tw
+            auth: jwt
+            db: postgresql
+            styling: tailwind
+            docker_flag: --docker
+          - name: app-session-sqlite-css
+            auth: session
+            db: sqlite
+            styling: css
+            docker_flag: --no-docker
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: app_jwt_pg_tw
+          POSTGRES_USER: app_jwt_pg_tw
+          POSTGRES_PASSWORD: app_jwt_pg_tw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app_jwt_pg_tw -d app_jwt_pg_tw"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12 via uv
+        run: uv python install 3.12
+
+      - name: Build CLI & scaffold project
+        run: |
+          npm ci
+          npm run build
+          mkdir -p .tmp-e2e
+          cd .tmp-e2e
+          node ../packages/create-rejango/dist/src/index.js ${{ matrix.name }} \
+            --auth ${{ matrix.auth }} \
+            --db ${{ matrix.db }} \
+            --styling ${{ matrix.styling }} \
+            ${{ matrix.docker_flag }} \
+            --ci github \
+            --yes
+
+      - name: Verify Backend (Ruff + Migrations + Django Tests)
+        working-directory: .tmp-e2e/${{ matrix.name }}/backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.development
+          POSTGRES_HOST: localhost
+        run: |
+          uv sync --group dev
+          uv run ruff check .
+          uv run ruff format --check .
+          uv run python manage.py makemigrations --check --dry-run
+          uv run python manage.py test
+
+      - name: Verify Production Deploy Checks
+        working-directory: .tmp-e2e/${{ matrix.name }}/backend
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.production
+          DJANGO_SECRET_KEY: "ci-very-long-cryptographic-test-secret-key-0123456789abcdef"
+          DJANGO_ALLOWED_HOSTS: "example.com"
+          CORS_ALLOWED_ORIGINS: "https://example.com"
+          CSRF_TRUSTED_ORIGINS: "https://example.com"
+        run: uv run python manage.py check --deploy
+
+      - name: Verify Frontend (ESLint + TypeScript + Vite Build)
+        working-directory: .tmp-e2e/${{ matrix.name }}/frontend
+        run: |
+          npm install
+          npm run lint
+          npm run build

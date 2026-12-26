@@ -1,0 +1,23 @@
+{
+  "name": "rejango-monorepo",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=create-rejango",
+    "test": "npm run test --workspace=create-rejango",
+    "typecheck": "npm run typecheck --workspace=create-rejango",
+    "changeset": "changeset",
+    "version-packages": "changeset version",
+    "release": "npm run build && changeset publish"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^2.28.1",
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=20.11.0"
+  }
+}

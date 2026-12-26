@@ -1,0 +1,58 @@
+{
+  "name": "create-rejango",
+  "version": "1.0.0",
+  "description": "Scaffold a production-ready React 19 + Django full-stack project with uv, Ruff, HttpOnly JWT or Session auth, OpenAPI, and Docker",
+  "type": "module",
+  "bin": {
+    "create-rejango": "./dist/src/index.js"
+  },
+  "files": [
+    "dist/src",
+    "templates",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "dev": "npm run build && node dist/src/index.js",
+    "test": "tsc && node --test dist/test/*.test.js",
+    "prepublishOnly": "npm run test && npm run build"
+  },
+  "keywords": [
+    "react",
+    "django",
+    "django-rest-framework",
+    "boilerplate",
+    "starter",
+    "template",
+    "scaffolding",
+    "fullstack",
+    "jwt",
+    "httponly",
+    "uv",
+    "ruff",
+    "tailwindcss",
+    "typescript",
+    "vite"
+  ],
+  "author": "Suren",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rejango/rejango.git",
+    "directory": "packages/create-rejango"
+  },
+  "bugs": {
+    "url": "https://github.com/rejango/rejango/issues"
+  },
+  "homepage": "https://github.com/rejango/rejango#readme",
+  "engines": {
+    "node": ">=20.11.0"
+  },
+  "dependencies": {
+    "@inquirer/prompts": "^7.3.0",
+    "chalk": "^5.4.1",
+    "ora": "^8.2.0"
+  }
+}

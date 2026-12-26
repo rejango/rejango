@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.tsbuildinfo
+
+# Python / Virtualenvs (when running local E2E checks)
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+*.sqlite3
+
+# Scratch / E2E output
+.tmp-e2e/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.claude/

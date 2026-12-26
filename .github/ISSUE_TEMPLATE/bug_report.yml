@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug in create-rejango or a scaffolded template variant
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting an issue! Please include the options you selected when running `create-rejango`.
+  - type: textarea
+    id: config
+    attributes:
+      label: Selected Project Options
+      description: Which auth, database, styling, and Docker options did you choose?
+      placeholder: "auth: jwt, db: postgresql, styling: tailwind, docker: yes"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce & Error Output
+      placeholder: |
+        1. Run `npx create-rejango my-app --yes`
+        2. Run `...`
+        3. Error output:
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment (OS, Node, Python/uv, Docker)
+      placeholder: "macOS 15, Node 22, Python 3.12, uv 0.6"

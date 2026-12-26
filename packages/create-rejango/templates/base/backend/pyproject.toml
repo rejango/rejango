@@ -1,0 +1,38 @@
+[project]
+name = "__SNAKE_NAME__-backend"
+version = "0.1.0"
+description = "Django REST API backend for __PROJECT_NAME__"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.2,<6.2",
+    "django-cors-headers>=4.6,<5.0",
+    "djangorestframework>=3.15,<4.0",
+    "drf-spectacular>=0.28,<1.0",
+    "whitenoise>=6.8,<7.0",
+__EXTRA_BACKEND_DEPS__]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.9,<1.0",
+]
+prod = [
+    "gunicorn>=23.0,<24.0",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.9,<1.0",
+]
+prod = [
+    "gunicorn>=23.0,<24.0",
+]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings/*.py" = ["F403", "F405"]
