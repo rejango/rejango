@@ -1,8 +1,8 @@
 # Rejango
 
-**Modern React 19 + Django REST scaffolding built for 2027.**
+**The Agent-Ready React 19 + Django REST Starter.**
 
-Scaffold a clean, security-hardened full-stack TypeScript + Python project in one command — powered by **Vite 6**, **Django 5.2+ / 6.x**, **uv**, **Ruff**, **HttpOnly cookie auth**, and **OpenAPI 3**.
+Scaffold a deterministic, security-hardened full-stack TypeScript + Python project in two seconds — powered by **Vite 6**, **Django 5.2+ / 6.x**, **uv**, **Ruff**, **HttpOnly cookie auth**, **OpenAPI -> TypeScript sync**, and optional **`pgvector`**.
 
 ```bash
 npx create-rejango my-app
@@ -12,17 +12,17 @@ npx create-rejango my-app
 
 ## Why Rejango?
 
-Most React + Django boilerplates are either abandoned Webpack/pip relics, store raw JWTs in `localStorage` (exposing sessions to XSS), or ship 40,000 lines of SaaS lock-in you immediately have to delete.
+When humans or AI coding agents (Claude Code, Cursor, Codex, Antigravity) scaffold a React + Django app from scratch, they routinely burn tokens and still introduce `localStorage` JWTs (XSS risk), legacy `pip requirements.txt`, drifted frontend types, broken CSRF/CORS, and broken Nginx SPA routing.
 
-**Rejango gives you the clean 20% foundation every serious React + Django app needs — and nothing you have to rip out:**
+**Rejango gives both developers and AI agents a verified golden foundation out of the box:**
 
-- **Zero `localStorage` tokens**: JWT mode keeps short-lived access tokens strictly in memory, stores rotated/blacklisted refresh tokens in `HttpOnly` cookies, and deduplicates concurrent `401` refreshes with an in-flight mutex.
-- **First-class Session + CSRF option**: Prefer classic Django sessions? `--auth session` configures CSRF priming (`/api/accounts/csrf/`) and Axios `X-CSRFToken` handling out of the box.
-- **2027 Python toolchain**: Native **`uv`** (`pyproject.toml`, sub-second dependency resolution), **`Ruff`** linting & formatting, and **`psycopg` v3** (Python 3.12–3.14 ready).
-- **Modern React 19 frontend**: Vite 6, strict TypeScript 5.8, React Router 7 protected/guest routes, and **Tailwind CSS v4** (or clean modern CSS variables).
-- **Built-in OpenAPI & Healthchecks**: `/api/schema/`, interactive Swagger UI at `/api/docs/` (`drf-spectacular`), and `/api/health/` ready for container orchestrators.
-- **Production-ready Docker**: Multi-stage non-root `uv` + Gunicorn images, WhiteNoise static asset serving, healthchecked PostgreSQL 17, and Nginx SPA deep-link routing.
-- **AI & CI friendly CLI**: Interactive prompts for humans, deterministic flags (`--yes --auth jwt --db postgresql ...`) for scripts and AI coding agents.
+- **Built for AI Coding Agents (`AGENTS.md` + `CLAUDE.md` + `specs/`)**: Every generated project includes variant-specific instructions for AI agents, plus a Spec-Driven Development (`specs/`) workflow so agents follow your exact auth, tooling, and verification rules.
+- **Zero-Drift OpenAPI -> TypeScript Sync (`make api-types`)**: Exports Django REST Framework's OpenAPI 3 schema (`drf-spectacular`) and compiles strict TypeScript definitions (`openapi-typescript`) into `frontend/src/types/openapi.d.ts` in one command.
+- **Optional `pgvector` AI Readiness (`--ai`)**: One flag adds `pgvector`, switches Docker/CI to `pgvector/pgvector:pg17`, and ships an initial `VectorExtension()` migration ready for `VectorField` embeddings and RAG.
+- **Zero `localStorage` Tokens**: JWT mode keeps short-lived access tokens strictly in memory, stores rotated/blacklisted refresh tokens in `HttpOnly` cookies, and deduplicates concurrent `401` refreshes with an in-flight mutex.
+- **First-Class Session + CSRF Option**: Prefer classic Django sessions? `--auth session` configures CSRF priming (`/api/accounts/csrf/`) and Axios `X-CSRFToken` handling out of the box.
+- **2027 Python & React Toolchain**: Native **`uv`** (`pyproject.toml`, sub-second installs), **`Ruff`** linting & formatting, **`psycopg` v3** (Python 3.12–3.14 ready), **React 19**, **Vite 6**, and **Tailwind CSS v4**.
+- **Production-Ready Docker**: Multi-stage non-root `uv` + Gunicorn images, WhiteNoise static asset serving, healthchecked PostgreSQL 17, and Nginx SPA deep-link routing.
 
 ---
 
@@ -34,11 +34,14 @@ Most React + Django boilerplates are either abandoned Webpack/pip relics, store 
 npx create-rejango
 ```
 
-### Non-Interactive (Flags)
+### Non-Interactive (Flags for Scripts & AI Agents)
 
 ```bash
 # Default stack: JWT (HttpOnly refresh) + PostgreSQL 17 + Tailwind v4 + Docker + GitHub Actions
 npx create-rejango my-app --yes
+
+# AI / RAG ready stack with pgvector enabled
+npx create-rejango my-ai-app --ai --yes
 
 # Lightweight local stack: Session auth + SQLite + Plain CSS + No Docker
 npx create-rejango my-app --auth session --db sqlite --styling css --no-docker
@@ -50,6 +53,7 @@ npx create-rejango my-app --auth session --db sqlite --styling css --no-docker
 |--------|---------|---------|
 | `--auth` | `jwt`, `session` | `jwt` |
 | `--db` | `postgresql`, `sqlite` | `postgresql` |
+| `--ai` / `--no-ai` | — | `--no-ai` (`--ai` enables `pgvector` on PostgreSQL) |
 | `--styling` | `tailwind`, `css` | `tailwind` |
 | `--docker` / `--no-docker` | — | `--docker` |
 | `--ci` | `github`, `none` | `github` |
@@ -62,10 +66,14 @@ npx create-rejango my-app --auth session --db sqlite --styling css --no-docker
 
 ```text
 my-app/
+├── AGENTS.md                  # Variant-exact guardrails & commands for AI coding agents
+├── CLAUDE.md                  # Points Claude Code directly to @AGENTS.md
+├── specs/
+│   └── README.md              # Spec-Driven Development feature template
 ├── backend/
 │   ├── apps/
 │   │   ├── accounts/          # Email User model, migrations, cookie JWT or Session auth, tests
-│   │   └── core/              # TimestampedModel, IsOwner permission, /api/health/ probe
+│   │   └── core/              # TimestampedModel, IsOwner, /api/health/, optional pgvector migration
 │   ├── config/
 │   │   ├── settings/          # Split base.py, development.py, production.py
 │   │   └── urls.py            # /admin/, /api/health/, /api/schema/, /api/docs/, /api/accounts/
@@ -79,16 +87,17 @@ my-app/
 │   │   ├── contexts/          # React 19 AuthProvider & context
 │   │   ├── hooks/             # useAuth() hook
 │   │   ├── pages/             # Home, Login, Register, Dashboard
-│   │   └── router/            # ProtectedRoute & GuestRoute wrappers
+│   │   ├── router/            # ProtectedRoute & GuestRoute wrappers
+│   │   └── types/             # Auth types + auto-generated openapi.d.ts
 │   ├── Dockerfile
 │   ├── Dockerfile.prod        # Multi-stage Vite -> Nginx SPA server
 │   └── vite.config.ts
 ├── nginx/
 │   └── default.conf           # Production reverse proxy (/api, /admin, /static, /)
-├── .github/workflows/ci.yml   # Automated Ruff, migration check, Django tests, ESLint & Vite build
+├── .github/workflows/ci.yml   # Automated Ruff, migration/schema check, Django tests, ESLint & Vite build
 ├── docker-compose.yml
 ├── docker-compose.prod.yml
-└── Makefile
+└── Makefile                   # dev, migrate, test, lint, schema, api-types
 ```
 
 ---
@@ -98,8 +107,8 @@ my-app/
 This repository is an npm workspaces monorepo designed for zero template drift:
 
 - **[packages/create-rejango](packages/create-rejango)** — Published npm CLI package (`create-rejango`).
-- **[packages/create-rejango/templates](packages/create-rejango/templates)** — Real `.py`, `.tsx`, and Docker source files (`base/` + `extras/` overlays) bundled directly with the CLI — no duplicated reference repository to fall out of sync.
-- **[.github/workflows/ci.yml](.github/workflows/ci.yml)** — Runs CLI unit tests plus a full end-to-end matrix that scaffolds real projects and verifies `ruff`, `makemigrations --check`, `check --deploy`, `manage.py test`, `eslint`, and `vite build`.
+- **[packages/create-rejango/templates](packages/create-rejango/templates)** — Real `.py`, `.tsx`, and Docker source files (`base/` + `extras/` overlays) bundled directly with the CLI.
+- **[.github/workflows/ci.yml](.github/workflows/ci.yml)** — Runs CLI unit tests plus a full end-to-end matrix that scaffolds real projects (including `--ai` with `pgvector`) and verifies `ruff`, `makemigrations --check`, `spectacular --validate`, `openapi-typescript`, `check --deploy`, `manage.py test`, `eslint`, and `vite build`.
 - **[.github/workflows/release.yml](.github/workflows/release.yml)** — Automated versioning via **Changesets** and **npm Provenance (OIDC)**.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for local development instructions and [SECURITY.md](SECURITY.md) for vulnerability reporting.

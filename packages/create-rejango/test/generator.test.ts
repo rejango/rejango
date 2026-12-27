@@ -28,13 +28,14 @@ function collectAllFiles(dir: string): string[] {
 }
 
 describe("parseCliArgs", () => {
-  it("parses positional name and non-interactive flags", () => {
+  it("parses positional name and non-interactive flags including --ai", () => {
     const args = parseCliArgs([
       "demo-app",
       "--auth",
-      "session",
+      "jwt",
       "--db",
       "postgres",
+      "--ai",
       "--styling",
       "css",
       "--no-docker",
@@ -43,12 +44,20 @@ describe("parseCliArgs", () => {
       "--yes",
     ]);
     assert.equal(args.name, "demo-app");
-    assert.equal(args.auth, "session");
+    assert.equal(args.auth, "jwt");
     assert.equal(args.database, "postgresql");
+    assert.equal(args.ai, true);
     assert.equal(args.styling, "css");
     assert.equal(args.docker, false);
     assert.equal(args.ci, "none");
     assert.equal(args.yes, true);
+  });
+
+  it("rejects --ai combined with --db sqlite", () => {
+    assert.throws(
+      () => parseCliArgs(["demo-app", "--db", "sqlite", "--ai"]),
+      /requires PostgreSQL/,
+    );
   });
 
   it("rejects invalid project names", () => {
@@ -59,9 +68,10 @@ describe("parseCliArgs", () => {
 describe("generateProject", () => {
   const variants: ProjectConfig[] = [
     {
-      name: "jwt-pg-tw-docker",
+      name: "jwt-pg-ai-tw-docker",
       auth: "jwt",
       database: "postgresql",
+      ai: true,
       styling: "tailwind",
       docker: true,
       ci: "github",
@@ -70,6 +80,7 @@ describe("generateProject", () => {
       name: "session-sqlite-css-local",
       auth: "session",
       database: "sqlite",
+      ai: false,
       styling: "css",
       docker: false,
       ci: "none",
@@ -78,6 +89,7 @@ describe("generateProject", () => {
       name: "jwt-sqlite-css-docker",
       auth: "jwt",
       database: "sqlite",
+      ai: false,
       styling: "css",
       docker: true,
       ci: "github",
@@ -86,6 +98,7 @@ describe("generateProject", () => {
       name: "session-pg-tw-local",
       auth: "session",
       database: "postgresql",
+      ai: false,
       styling: "tailwind",
       docker: false,
       ci: "github",
@@ -101,8 +114,12 @@ describe("generateProject", () => {
           silent: true,
         });
 
-        // Core files & migrations must exist
+        // Core & Agent-Ready files must exist
         assert.ok(existsSync(join(projectDir, ".gitignore")));
+        assert.ok(existsSync(join(projectDir, "AGENTS.md")));
+        assert.ok(existsSync(join(projectDir, "CLAUDE.md")));
+        assert.ok(existsSync(join(projectDir, "specs/README.md")));
+        assert.ok(existsSync(join(projectDir, "frontend/src/types/openapi.d.ts")));
         assert.ok(existsSync(join(projectDir, "backend/.env.example")));
         assert.ok(existsSync(join(projectDir, "frontend/.env.example")));
         assert.ok(
@@ -110,6 +127,22 @@ describe("generateProject", () => {
             join(projectDir, "backend/apps/accounts/migrations/0001_initial.py"),
           ),
         );
+
+        // pgvector migration & image check
+        assert.equal(
+          existsSync(
+            join(projectDir, "backend/apps/core/migrations/0001_enable_pgvector.py"),
+          ),
+          variant.ai,
+        );
+        if (variant.docker && variant.database === "postgresql") {
+          const compose = readFileSync(join(projectDir, "docker-compose.yml"), "utf8");
+          assert.ok(
+            compose.includes(
+              variant.ai ? "pgvector/pgvector:pg17" : "postgres:17-alpine",
+            ),
+          );
+        }
 
         // Docker conditional check
         assert.equal(
@@ -127,10 +160,15 @@ describe("generateProject", () => {
           variant.ci === "github",
         );
 
-        // Frontend package.json must parse as valid JSON
+        // Frontend package.json must include openapi-typescript & optional tailwind
         const pkgJson = JSON.parse(
           readFileSync(join(projectDir, "frontend/package.json"), "utf8"),
-        ) as { devDependencies: Record<string, string> };
+        ) as {
+          scripts: Record<string, string>;
+          devDependencies: Record<string, string>;
+        };
+        assert.ok(Boolean(pkgJson.devDependencies["openapi-typescript"]));
+        assert.ok(Boolean(pkgJson.scripts["generate:types"]));
         assert.equal(
           Boolean(pkgJson.devDependencies["tailwindcss"]),
           variant.styling === "tailwind",
@@ -139,7 +177,6 @@ describe("generateProject", () => {
         // No unreplaced template placeholders (__FOO__) anywhere
         const placeholderRegex = /__[A-Z0-9_]+__/g;
         for (const file of collectAllFiles(projectDir)) {
-          // Allow Python dunder tokens (__init__, __name__, __file__, __str__)
           const content = readFileSync(file, "utf8");
           const matches = content.match(placeholderRegex) ?? [];
           assert.deepEqual(
@@ -164,6 +201,7 @@ describe("generateProject", () => {
           name: "existing-app",
           auth: "jwt",
           database: "sqlite",
+          ai: false,
           styling: "tailwind",
           docker: false,
           ci: "none",
@@ -179,6 +217,7 @@ describe("generateProject", () => {
               name: "existing-app",
               auth: "jwt",
               database: "sqlite",
+              ai: false,
               styling: "tailwind",
               docker: false,
               ci: "none",

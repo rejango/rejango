@@ -7,6 +7,7 @@ export interface ProjectConfig {
   name: string;
   auth: AuthOption;
   database: DatabaseOption;
+  ai: boolean;
   styling: StylingOption;
   docker: boolean;
   ci: CiOption;
@@ -17,6 +18,7 @@ export interface ParsedCliArgs {
   name?: string;
   auth?: AuthOption;
   database?: DatabaseOption;
+  ai?: boolean;
   styling?: StylingOption;
   docker?: boolean;
   ci?: CiOption;
@@ -29,6 +31,7 @@ export interface ParsedCliArgs {
 export const DEFAULT_CONFIG: Omit<ProjectConfig, "name"> = {
   auth: "jwt",
   database: "postgresql",
+  ai: false,
   styling: "tailwind",
   docker: true,
   ci: "github",
@@ -68,6 +71,10 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
       parsed.docker = true;
     } else if (arg === "--no-docker") {
       parsed.docker = false;
+    } else if (arg === "--ai") {
+      parsed.ai = true;
+    } else if (arg === "--no-ai") {
+      parsed.ai = false;
     } else if (arg === "--name") {
       const val = argv[++i];
       if (!val) throw new Error("Missing value for --name");
@@ -117,6 +124,10 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     }
   }
 
+  if (parsed.ai === true && parsed.database === "sqlite") {
+    throw new Error('Option --ai (pgvector) requires PostgreSQL (--db postgresql).');
+  }
+
   return parsed;
 }
 
@@ -127,6 +138,7 @@ export function formatHelp(): string {
 Options:
   --auth <jwt|session>           Authentication mode (default: jwt)
   --db <postgresql|sqlite>       Database engine (default: postgresql)
+  --ai / --no-ai                 Include pgvector & AI-ready Postgres setup (default: --no-ai)
   --styling <tailwind|css>       Frontend styling (default: tailwind)
   --docker / --no-docker         Include Docker & Compose setup (default: --docker)
   --ci <github|none>             CI workflow template (default: github)
@@ -138,6 +150,7 @@ Options:
 Examples:
   npx create-rejango my-app
   npx create-rejango my-app --yes
+  npx create-rejango my-ai-app --ai --yes
   npx create-rejango my-app --auth session --db sqlite --styling css --no-docker
 `;
 }

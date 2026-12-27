@@ -23,35 +23,39 @@ jobs:
       - run: npm run build
 
   e2e-generated-variants:
-    name: E2E Matrix (${{ matrix.auth }} / ${{ matrix.db }} / ${{ matrix.styling }})
+    name: E2E Matrix (${{ matrix.auth }} / ${{ matrix.db }} / ${{ matrix.ai_label }} / ${{ matrix.styling }})
     needs: cli-unit
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: app-jwt-pg-tw
+          - name: app-jwt-pg-ai-tw
             auth: jwt
             db: postgresql
+            ai_flag: --ai
+            ai_label: pgvector
             styling: tailwind
             docker_flag: --docker
           - name: app-session-sqlite-css
             auth: session
             db: sqlite
+            ai_flag: --no-ai
+            ai_label: standard
             styling: css
             docker_flag: --no-docker
 
     services:
       postgres:
-        image: postgres:17-alpine
+        image: pgvector/pgvector:pg17
         env:
-          POSTGRES_DB: app_jwt_pg_tw
-          POSTGRES_USER: app_jwt_pg_tw
-          POSTGRES_PASSWORD: app_jwt_pg_tw
+          POSTGRES_DB: app_jwt_pg_ai_tw
+          POSTGRES_USER: app_jwt_pg_ai_tw
+          POSTGRES_PASSWORD: app_jwt_pg_ai_tw
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U app_jwt_pg_tw -d app_jwt_pg_tw"
+          --health-cmd "pg_isready -U app_jwt_pg_ai_tw -d app_jwt_pg_ai_tw"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
@@ -80,12 +84,13 @@ jobs:
           node ../packages/create-rejango/dist/src/index.js ${{ matrix.name }} \
             --auth ${{ matrix.auth }} \
             --db ${{ matrix.db }} \
+            ${{ matrix.ai_flag }} \
             --styling ${{ matrix.styling }} \
             ${{ matrix.docker_flag }} \
             --ci github \
             --yes
 
-      - name: Verify Backend (Ruff + Migrations + Django Tests)
+      - name: Verify Backend (Ruff + Migrations + OpenAPI + Django Tests)
         working-directory: .tmp-e2e/${{ matrix.name }}/backend
         env:
           DJANGO_SETTINGS_MODULE: config.settings.development
@@ -95,6 +100,7 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
           uv run python manage.py makemigrations --check --dry-run
+          uv run python manage.py spectacular --format openapi-json --file ../frontend/openapi.json --validate
           uv run python manage.py test
 
       - name: Verify Production Deploy Checks
@@ -107,9 +113,10 @@ jobs:
           CSRF_TRUSTED_ORIGINS: "https://example.com"
         run: uv run python manage.py check --deploy
 
-      - name: Verify Frontend (ESLint + TypeScript + Vite Build)
+      - name: Verify Frontend (OpenAPI Typegen + ESLint + TypeScript + Vite Build)
         working-directory: .tmp-e2e/${{ matrix.name }}/frontend
         run: |
           npm install
+          npm run generate:types
           npm run lint
           npm run build

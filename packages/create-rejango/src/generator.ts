@@ -65,6 +65,10 @@ function writeText(base: string, relPath: string, content: string): void {
   writeFileSync(fullPath, content, "utf8");
 }
 
+function postgresImage(config: ProjectConfig): string {
+  return config.ai ? "pgvector/pgvector:pg17" : "postgres:17-alpine";
+}
+
 function buildDatabaseSettings(config: ProjectConfig): string {
   if (config.database === "sqlite") {
     return `DATABASES = {
@@ -124,10 +128,29 @@ function buildExtraBackendDeps(config: ProjectConfig): string {
   if (config.auth === "jwt") {
     deps.push('    "djangorestframework-simplejwt>=5.4,<6.0",\n');
   }
+  if (config.database === "postgresql" && config.ai) {
+    deps.push('    "pgvector>=0.3.6,<1.0",\n');
+  }
   if (config.database === "postgresql") {
     deps.push('    "psycopg[binary]>=3.2,<4.0",\n');
   }
   return deps.join("");
+}
+
+function buildPgvectorMigration(): string {
+  return `from django.db import migrations
+from pgvector.django import VectorExtension
+
+
+class Migration(migrations.Migration):
+    initial = True
+
+    dependencies = []
+
+    operations = [
+        VectorExtension(),
+    ]
+`;
 }
 
 function buildBackendEnvExample(config: ProjectConfig): string {
@@ -164,6 +187,7 @@ function buildFrontendPackageJson(config: ProjectConfig): string {
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.19",
     globals: "^15.15.0",
+    "openapi-typescript": "^7.6.0",
     typescript: "^5.8.0",
     "typescript-eslint": "^8.24.0",
     vite: "^6.2.0",
@@ -186,6 +210,7 @@ function buildFrontendPackageJson(config: ProjectConfig): string {
           build: "tsc -b && vite build",
           preview: "vite preview",
           lint: "eslint .",
+          "generate:types": "openapi-typescript ./openapi.json -o ./src/types/openapi.d.ts",
         },
         dependencies,
         devDependencies,
@@ -228,10 +253,11 @@ export default defineConfig({
 
 function buildDockerCompose(config: ProjectConfig): string {
   const sn = snakeName(config.name);
+  const pgImg = postgresImage(config);
   const dbService =
     config.database === "postgresql"
       ? `  db:
-    image: postgres:17-alpine
+    image: ${pgImg}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
@@ -297,10 +323,11 @@ ${volumes}`;
 
 function buildDockerComposeProd(config: ProjectConfig): string {
   const sn = snakeName(config.name);
+  const pgImg = postgresImage(config);
   const dbService =
     config.database === "postgresql"
       ? `  db:
-    image: postgres:17-alpine
+    image: ${pgImg}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
@@ -378,7 +405,11 @@ function buildMakefile(config: ProjectConfig): string {
     ? "docker compose exec backend uv run"
     : "cd backend && uv run";
 
-  return `.PHONY: dev build down test migrate makemigrations createsuperuser lint format shell logs clean
+  const schemaCmd = config.docker
+    ? "docker compose exec -T backend uv run python manage.py spectacular --format openapi-json --validate > frontend/openapi.json"
+    : "cd backend && uv run python manage.py spectacular --format openapi-json --file ../frontend/openapi.json --validate";
+
+  return `.PHONY: dev build down test migrate makemigrations createsuperuser schema api-types lint format shell logs clean
 
 dev:
 ${config.docker ? "\tdocker compose up --build" : "\t@echo 'Run backend (cd backend && uv run python manage.py runserver) and frontend (cd frontend && npm run dev)'"}
@@ -401,6 +432,12 @@ makemigrations:
 createsuperuser:
 \t${pyRun} python manage.py createsuperuser
 
+schema:
+\t${schemaCmd}
+
+api-types: schema
+\tcd frontend && npm run generate:types
+
 lint:
 \t${pyRun} ruff check .
 \t${pyRun} ruff format --check .
@@ -417,17 +454,18 @@ logs:
 ${config.docker ? "\tdocker compose logs -f" : "\t@echo 'Docker is not enabled for this project'"}
 
 clean:
-${config.docker ? "\tdocker compose down -v" : "\trm -rf frontend/dist backend/staticfiles"}
+${config.docker ? "\tdocker compose down -v" : "\trm -rf frontend/dist frontend/openapi.json backend/staticfiles"}
 `;
 }
 
 function buildCiWorkflow(config: ProjectConfig): string {
+  const pgImg = postgresImage(config);
   const pgService =
     config.database === "postgresql"
       ? `
     services:
       postgres:
-        image: postgres:17-alpine
+        image: ${pgImg}
         env:
           POSTGRES_DB: test_db
           POSTGRES_USER: test_user
@@ -483,11 +521,13 @@ jobs:
           uv run ruff check .
           uv run ruff format --check .
 
-      - name: Check migrations
+      - name: Check migrations & OpenAPI schema
         working-directory: backend
         env:
           DJANGO_SETTINGS_MODULE: config.settings.development${testEnv}
-        run: uv run python manage.py makemigrations --check --dry-run
+        run: |
+          uv run python manage.py makemigrations --check --dry-run
+          uv run python manage.py spectacular --format openapi-json --file ../frontend/openapi.json --validate
 
       - name: Run tests
         working-directory: backend
@@ -518,11 +558,88 @@ jobs:
 `;
 }
 
+function buildAgentsMd(config: ProjectConfig): string {
+  const authSection =
+    config.auth === "jwt"
+      ? `- **Auth Mode (JWT + HttpOnly Refresh Cookie)**:
+  - **NEVER store access or refresh tokens in \`localStorage\` or \`sessionStorage\`.**
+  - Short-lived access tokens live strictly in memory inside \`frontend/src/api/client.ts\` (\`setAccessToken\`).
+  - Refresh tokens are stored in \`HttpOnly\` cookies scoped to \`/api/accounts/\`, rotated & blacklisted on use, and deduplicated across concurrent \`401\` responses by \`refreshPromise\` in \`frontend/src/api/client.ts\`.`
+      : `- **Auth Mode (Django Session + CSRF)**:
+  - Session cookies authenticate API requests; \`GET /api/accounts/csrf/\` primes the \`csrftoken\` cookie.
+  - Keep \`withCredentials: true\` and \`withXSRFToken: true\` in \`frontend/src/api/client.ts\` so mutating requests always include \`X-CSRFToken\`.`;
+
+  const dbSection =
+    config.database === "postgresql"
+      ? `- **Database**: PostgreSQL 17 via \`psycopg\` v3${config.ai ? " with **`pgvector`** enabled (`apps/core/migrations/0001_enable_pgvector.py` runs `VectorExtension()`, ready for `from pgvector.django import VectorField, CosineDistance`)" : ""}.`
+      : `- **Database**: SQLite (\`backend/db.sqlite3\`).`;
+
+  const stylingSection =
+    config.styling === "tailwind"
+      ? `- **Styling**: Tailwind CSS v4 via \`@tailwindcss/vite\` (\`@import "tailwindcss";\` in \`frontend/src/index.css\`). Do not add legacy Tailwind v3 \`tailwind.config.js\` or \`postcss.config.js\` files.`
+      : `- **Styling**: Modern CSS custom properties in \`frontend/src/index.css\`.`;
+
+  return `# AGENTS.md — AI Coding Agent Guide for ${config.name}
+
+This repository was scaffolded with **create-rejango** (Agent-Ready React 19 + Django REST). Follow these rules whenever planning, editing, or verifying changes.
+
+## Stack & Architecture Invariants
+
+- **Backend** (\`backend/\`): Django 5.2+/6.x + Django REST Framework, managed with **\`uv\`** (\`pyproject.toml\`) and linted/formatted with **\`Ruff\`** (line length 100, rules \`E, F, I, UP, B\`).
+  - \`config/settings/\` — Split settings: \`base.py\`, \`development.py\`, \`production.py\`.
+  - \`apps/accounts/\` — Custom \`User\` model (\`USERNAME_FIELD = "email"\`, no \`username\` column).
+  - \`apps/core/\` — \`TimestampedModel\` abstract base model, \`IsOwner\` permission, \`/api/health/\` probe.
+- **Frontend** (\`frontend/\`): React 19 + Vite 6 + strict TypeScript (\`noUncheckedIndexedAccess: true\`) + React Router 7 + Axios.
+${authSection}
+${dbSection}
+${stylingSection}
+
+## OpenAPI Contract & Type Sync (Mandatory After API Changes)
+
+Every API endpoint is documented via \`drf-spectacular\` (\`/api/schema/\` and \`/api/docs/\`).
+1. Always attach a \`serializer_class\` or \`@extend_schema(request=..., responses=...)\` to every DRF \`APIView\` so schema generation stays warning-free.
+2. Whenever you add or change a Django serializer or URL route, regenerate TypeScript types:
+   \`\`\`bash
+   make api-types
+   \`\`\`
+   This validates the OpenAPI schema and writes typed definitions to \`frontend/src/types/openapi.d.ts\`.
+
+## Spec-Driven Development (\`specs/\`)
+
+For non-trivial features, read \`specs/README.md\` and draft or update \`specs/<NNN>-<feature>.md\` before writing implementation code across backend and frontend.
+
+## Commands & Verification Checklist
+
+Run all checks before considering any task complete:
+
+\`\`\`bash
+# Backend (from backend/)
+uv sync --group dev
+uv run ruff check .
+uv run ruff format --check .
+uv run python manage.py makemigrations --check --dry-run
+uv run python manage.py test
+
+# Sync OpenAPI -> TypeScript (from repo root)
+make api-types
+
+# Frontend (from frontend/)
+npm run lint
+npm run build
+\`\`\`
+`;
+}
+
 function buildProjectReadme(config: ProjectConfig): string {
   const authLabel =
     config.auth === "jwt"
       ? "JWT (in-memory access token + HttpOnly refresh cookie)"
       : "Django Session + CSRF protection";
+
+  const dbLabel =
+    config.database === "postgresql"
+      ? `PostgreSQL 17 (Psycopg 3${config.ai ? " + pgvector" : ""})`
+      : "SQLite";
 
   const endpoints =
     config.auth === "jwt"
@@ -562,15 +679,16 @@ npm run dev
 
   return `# ${config.name}
 
-Scaffolded with [create-rejango](https://github.com/rejango/rejango) — React 19 + Django REST starter.
+Scaffolded with [create-rejango](https://github.com/rejango/rejango) — Agent-Ready React 19 + Django REST starter.
 
 ## Tech Stack
 
 - **Frontend**: React 19 + Vite 6 + TypeScript${config.styling === "tailwind" ? " + Tailwind CSS v4" : ""}
 - **Backend**: Django 5.2+ + Django REST Framework + \`uv\` + \`Ruff\`
 - **Auth**: ${authLabel}
-- **API Docs**: OpenAPI 3 + Swagger UI (\`drf-spectacular\`)
-- **Database**: ${config.database === "postgresql" ? "PostgreSQL 17 (Psycopg 3)" : "SQLite"}
+- **API Contract**: OpenAPI 3 + Swagger UI (\`drf-spectacular\`) + \`openapi-typescript\` (\`make api-types\`)
+- **Database**: ${dbLabel}
+- **AI Agent Workflow**: Pre-configured \`AGENTS.md\`, \`CLAUDE.md\`, and Spec-Driven Development (\`specs/\`)
 ${config.docker ? "- **Infrastructure**: Docker Compose + Nginx + WhiteNoise\n" : ""}
 ## Quick Start
 
@@ -579,6 +697,14 @@ ${quickstart}
 - **Frontend**: http://localhost:5173
 - **API Docs (Swagger)**: http://localhost:8000/api/docs/
 - **Django Admin**: http://localhost:8000/admin/
+
+## Syncing Django OpenAPI -> TypeScript Types
+
+After updating DRF serializers or views, regenerate \`frontend/src/types/openapi.d.ts\`:
+
+\`\`\`bash
+make api-types
+\`\`\`
 
 ## API Endpoints
 
@@ -601,6 +727,10 @@ export async function generateProject(
   config: ProjectConfig,
   options: GenerateOptions = {},
 ): Promise<string> {
+  if (config.ai && config.database === "sqlite") {
+    throw new Error('Option "ai" (pgvector) requires PostgreSQL.');
+  }
+
   const targetParent = options.cwd ?? process.cwd();
   const root = join(targetParent, config.name);
 
@@ -651,21 +781,32 @@ export async function generateProject(
       replacements,
     );
 
-    // 4. Write variant-specific configuration files
+    // 4. Optional pgvector migration for AI-enabled PostgreSQL projects
+    if (config.database === "postgresql" && config.ai) {
+      writeText(root, "backend/apps/core/migrations/__init__.py", "");
+      writeText(
+        root,
+        "backend/apps/core/migrations/0001_enable_pgvector.py",
+        buildPgvectorMigration(),
+      );
+    }
+
+    // 5. Write variant-specific configuration & AI-agent guidance files
+    writeText(root, "AGENTS.md", buildAgentsMd(config));
     writeText(root, "backend/.env.example", buildBackendEnvExample(config));
     writeText(root, "frontend/package.json", buildFrontendPackageJson(config));
     writeText(root, "frontend/vite.config.ts", buildViteConfig(config));
     writeText(root, "Makefile", buildMakefile(config));
     writeText(root, "README.md", buildProjectReadme(config));
 
-    // 5. Optional Docker overlay
+    // 6. Optional Docker overlay
     if (config.docker) {
       copyTemplateTree(join(templatesRoot, "extras", "docker"), root, replacements);
       writeText(root, "docker-compose.yml", buildDockerCompose(config));
       writeText(root, "docker-compose.prod.yml", buildDockerComposeProd(config));
     }
 
-    // 6. Optional CI workflow
+    // 7. Optional CI workflow
     if (config.ci === "github") {
       writeText(root, ".github/workflows/ci.yml", buildCiWorkflow(config));
     }

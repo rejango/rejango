@@ -8,10 +8,16 @@ import {
 
 export async function resolveProjectConfig(args: ParsedCliArgs): Promise<ProjectConfig> {
   if (args.yes) {
+    const database = args.database ?? DEFAULT_CONFIG.database;
+    const ai = args.ai ?? DEFAULT_CONFIG.ai;
+    if (ai && database === "sqlite") {
+      throw new Error('Option --ai (pgvector) requires PostgreSQL (--db postgresql).');
+    }
     return {
       name: args.name ?? "my-rejango-app",
       auth: args.auth ?? DEFAULT_CONFIG.auth,
-      database: args.database ?? DEFAULT_CONFIG.database,
+      database,
+      ai,
       styling: args.styling ?? DEFAULT_CONFIG.styling,
       docker: args.docker ?? DEFAULT_CONFIG.docker,
       ci: args.ci ?? DEFAULT_CONFIG.ci,
@@ -47,6 +53,18 @@ export async function resolveProjectConfig(args: ParsedCliArgs): Promise<Project
       ],
     }));
 
+  let ai = false;
+  if (database === "postgresql") {
+    ai =
+      args.ai ??
+      (await confirm({
+        message: "Enable AI / pgvector support (VectorExtension + Django VectorField)?",
+        default: false,
+      }));
+  } else if (args.ai === true) {
+    throw new Error('Option --ai (pgvector) requires PostgreSQL (--db postgresql).');
+  }
+
   const styling =
     args.styling ??
     (await select({
@@ -74,5 +92,5 @@ export async function resolveProjectConfig(args: ParsedCliArgs): Promise<Project
       ],
     }));
 
-  return { name, auth, database, styling, docker, ci, force: args.force };
+  return { name, auth, database, ai, styling, docker, ci, force: args.force };
 }
