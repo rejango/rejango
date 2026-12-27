@@ -3,6 +3,7 @@ name: Release
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -15,19 +16,33 @@ jobs:
   release:
     name: Version & Publish with Provenance
     runs-on: ubuntu-latest
+    env:
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
     steps:
+      - name: Check npm publishing credentials
+        if: env.NPM_TOKEN == '' && vars.NPM_TRUSTED_PUBLISHING != 'true'
+        run: echo "Skipping npm publish until NPM_TOKEN secret or NPM_TRUSTED_PUBLISHING=true variable is configured."
+
       - uses: actions/checkout@v4
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
 
       - uses: actions/setup-node@v4
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
         with:
           node-version: "22"
           cache: "npm"
 
       - run: npm ci
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
+
       - run: npm test
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
+
       - run: npm run build
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
 
       - name: Create Release Pull Request or Publish to npm
+        if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
         uses: changesets/action@v1
         with:
           version: npm run version-packages

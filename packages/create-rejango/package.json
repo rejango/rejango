@@ -4,7 +4,7 @@
   "description": "Scaffold a production-ready React 19 + Django full-stack project with uv, Ruff, HttpOnly JWT or Session auth, OpenAPI, and Docker",
   "type": "module",
   "bin": {
-    "create-rejango": "./dist/src/index.js"
+    "create-rejango": "dist/src/index.js"
   },
   "files": [
     "dist/src",
