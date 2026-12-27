@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      otp:
+        description: "Optional 6-digit npm 2FA OTP code (if token does not bypass 2FA)"
+        required: false
+        type: string
 
 concurrency: ${{ github.workflow }}-${{ github.ref }}
 
@@ -29,7 +34,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: env.NPM_TOKEN != '' || vars.NPM_TRUSTED_PUBLISHING == 'true'
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
 
       - run: npm ci
@@ -51,3 +56,4 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
+          NPM_CONFIG_OTP: ${{ inputs.otp }}
