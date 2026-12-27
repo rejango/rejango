@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 470" width="860" height="470">
+  <style>
+    .bg { fill: #0B1120; }
+    .border { fill: none; stroke: #1E293B; stroke-width: 2; }
+    .header { fill: #111827; }
+    .divider { stroke: #1E293B; stroke-width: 1.5; }
+    .title { fill: #94A3B8; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; }
+    .txt { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 14.5px; fill: #E2E8F0; }
+    .muted { fill: #64748B; }
+    .cyan { fill: #38BDF8; }
+    .blue { fill: #60A5FA; font-weight: 700; }
+    .green { fill: #34D399; font-weight: 700; }
+    .white-bold { fill: #F8FAFC; font-weight: 700; }
+    .amber { fill: #FBBF24; }
+
+    .step { opacity: 1; }
+    @media (prefers-reduced-motion: no-preference) {
+      .step { opacity: 0; animation-duration: 14s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+      .s1 { animation-name: a1; }
+      .s2 { animation-name: a2; }
+      .s3 { animation-name: a3; }
+      .s4 { animation-name: a4; }
+      .s5 { animation-name: a5; }
+      .s6 { animation-name: a6; }
+      .s7 { animation-name: a7; }
+      .s8 { animation-name: a8; }
+    }
+
+    @keyframes a1 { 0%, 2% { opacity: 0; } 4%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a2 { 0%, 10% { opacity: 0; } 12%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a3 { 0%, 20% { opacity: 0; } 22%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a4 { 0%, 30% { opacity: 0; } 32%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a5 { 0%, 40% { opacity: 0; } 42%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a6 { 0%, 52% { opacity: 0; } 54%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a7 { 0%, 66% { opacity: 0; } 68%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+    @keyframes a8 { 0%, 78% { opacity: 0; } 80%, 94% { opacity: 1; } 98%, 100% { opacity: 0; } }
+  </style>
+
+  <!-- Window Frame -->
+  <rect class="bg" x="1" y="1" width="858" height="468" rx="14" />
+  <path class="header" d="M1 15 C1 7.268 7.268 1 15 1 H845 C852.732 1 859 7.268 859 15 V44 H1 Z" />
+  <line class="divider" x1="1" y1="44" x2="859" y2="44" />
+  <rect class="border" x="1" y="1" width="858" height="468" rx="14" />
+
+  <!-- macOS Traffic Lights -->
+  <circle cx="24" cy="22.5" r="6" fill="#EF4444" />
+  <circle cx="44" cy="22.5" r="6" fill="#F59E0B" />
+  <circle cx="64" cy="22.5" r="6" fill="#10B981" />
+  <text class="title" x="430" y="27" text-anchor="middle">zsh — npx create-rejango</text>
+
+  <!-- Step 1: Command -->
+  <g class="step s1">
+    <text class="txt" x="28" y="82">
+      <tspan class="green">➜</tspan>
+      <tspan class="cyan"> ~/projects</tspan>
+      <tspan> npx create-rejango acme-ai</tspan>
+    </text>
+  </g>
+
+  <!-- Step 2: Banner & Auth + DB prompts -->
+  <g class="step s2">
+    <text class="txt" x="28" y="116">
+      <tspan class="white-bold">  Re</tspan><tspan class="blue">jango</tspan><tspan class="muted"> — React 19 + Django full-stack starter</tspan>
+    </text>
+    <text class="txt" x="28" y="148">
+      <tspan class="green">✔</tspan><tspan class="white-bold"> Authentication:</tspan><tspan class="cyan"> JWT with HttpOnly refresh cookies (recommended)</tspan>
+    </text>
+    <text class="txt" x="28" y="172">
+      <tspan class="green">✔</tspan><tspan class="white-bold"> Database:</tspan><tspan class="cyan"> PostgreSQL 17 (recommended)</tspan>
+    </text>
+  </g>
+
+  <!-- Step 3: pgvector, Tailwind, Docker, CI -->
+  <g class="step s3">
+    <text class="txt" x="28" y="196">
+      <tspan class="green">✔</tspan><tspan class="white-bold"> Enable AI / pgvector support?</tspan><tspan class="cyan"> Yes</tspan>
+    </text>
+    <text class="txt" x="28" y="220">
+      <tspan class="green">✔</tspan><tspan class="white-bold"> Styling:</tspan><tspan class="cyan"> Tailwind CSS v4 (recommended)</tspan>
+    </text>
+    <text class="txt" x="28" y="244">
+      <tspan class="green">✔</tspan><tspan class="white-bold"> Include Docker &amp; Nginx production setup?</tspan><tspan class="cyan"> Yes</tspan>
+    </text>
+  </g>
+
+  <!-- Step 4: Generated confirmation -->
+  <g class="step s4">
+    <text class="txt" x="28" y="276">
+      <tspan class="green">✔</tspan><tspan> Project generated! </tspan><tspan class="muted">(AGENTS.md, CLAUDE.md, specs/, backend/, frontend/)</tspan>
+    </text>
+  </g>
+
+  <!-- Step 5: OpenAPI -> TypeScript sync -->
+  <g class="step s5">
+    <text class="txt" x="28" y="314">
+      <tspan class="green">➜</tspan>
+      <tspan class="cyan"> ~/projects/acme-ai</tspan>
+      <tspan> make api-types</tspan>
+    </text>
+  </g>
+
+  <!-- Step 6: OpenAPI output -->
+  <g class="step s6">
+    <text class="txt" x="28" y="340">
+      <tspan class="muted">✨ openapi-typescript 7.x — </tspan><tspan class="green">frontend/openapi.json → frontend/src/types/openapi.d.ts</tspan><tspan class="muted"> [64ms]</tspan>
+    </text>
+  </g>
+
+  <!-- Step 7: Tests & Build -->
+  <g class="step s7">
+    <text class="txt" x="28" y="378">
+      <tspan class="green">➜</tspan>
+      <tspan class="cyan"> ~/projects/acme-ai</tspan>
+      <tspan> make lint &amp;&amp; make test</tspan>
+    </text>
+  </g>
+
+  <!-- Step 8: All green -->
+  <g class="step s8">
+    <text class="txt" x="28" y="404">
+      <tspan class="green">✔</tspan><tspan> Ruff check &amp; format passed  </tspan>
+      <tspan class="green">✔</tspan><tspan> ESLint &amp; Vite build passed  </tspan>
+      <tspan class="green">✔</tspan><tspan> 8/8 Django tests OK (0.4s)</tspan>
+    </text>
+    <text class="txt" x="28" y="434">
+      <tspan class="amber">⚡</tspan><tspan class="muted"> Frontend:</tspan><tspan class="cyan"> http://localhost:5173</tspan>
+      <tspan class="muted">   Swagger OpenAPI:</tspan><tspan class="cyan"> http://localhost:8000/api/docs/</tspan>
+    </text>
+  </g>
+</svg>

@@ -1,5 +1,9 @@
 # Rejango
 
+[![CI](https://github.com/rejango/rejango/actions/workflows/ci.yml/badge.svg)](https://github.com/rejango/rejango/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/create-rejango?color=2563eb)](https://www.npmjs.com/package/create-rejango)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](LICENSE)
+
 **The Agent-Ready React 19 + Django REST Starter.**
 
 Scaffold a deterministic, security-hardened full-stack TypeScript + Python project in two seconds — powered by **Vite 6**, **Django 5.2+ / 6.x**, **uv**, **Ruff**, **HttpOnly cookie auth**, **OpenAPI -> TypeScript sync**, and optional **`pgvector`**.
@@ -7,6 +11,10 @@ Scaffold a deterministic, security-hardened full-stack TypeScript + Python proje
 ```bash
 npx create-rejango my-app
 ```
+
+<p align="center">
+  <img src="./assets/demo.svg" alt="npx create-rejango interactive terminal demo" width="840" />
+</p>
 
 ---
 
